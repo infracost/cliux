@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/signal"
 	"sync"
 
 	"github.com/charmbracelet/bubbles/spinner"
@@ -41,12 +42,21 @@ func (s Spinner) Run(ctx context.Context, work func(ctx context.Context) error) 
 
 	m := &model{title: s.Title}
 	m.spin = spinner.New(spinner.WithSpinner(spinner.Dot))
-	// Bubble Tea handles SIGINT: it restores the cursor and Run returns
-	// ErrInterrupted.
 	p := tea.NewProgram(m,
 		tea.WithOutput(os.Stderr),
 		tea.WithInput(&bytes.Buffer{}),
+		tea.WithoutSignalHandler(),
 	)
+	// Only SIGINT is caught, so the program can restore the cursor. SIGTERM
+	// keeps its default and ends the process.
+	sigs := make(chan os.Signal, 1)
+	signal.Notify(sigs, os.Interrupt)
+	defer signal.Stop(sigs)
+	go func() {
+		if _, ok := <-sigs; ok {
+			p.Send(tea.InterruptMsg{})
+		}
+	}()
 	sp := live.NewSpinner(p, s.Title)
 	m.sp = sp
 	stop := live.Start(sp)
@@ -132,6 +142,8 @@ type model struct {
 	title string
 	sp    *live.Spinner
 	done  bool
+	// finishing: work has returned; quit once every line has printed.
+	finishing bool
 	// queue holds lines to print above the spinner. Commands run
 	// concurrently, so lines go one at a time to keep their order.
 	queue    []string
@@ -148,19 +160,21 @@ func (m *model) printNext() tea.Cmd {
 	return tea.Sequence(tea.Println(line), func() tea.Msg { return printedMsg{} })
 }
 
+func (m *model) quitWhenDrained() tea.Cmd {
+	if !m.finishing || m.printing || len(m.queue) > 0 {
+		return nil
+	}
+	m.done = true
+	return tea.Quit
+}
+
 func (m *model) Init() tea.Cmd { return m.spin.Tick }
 
 func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case doneMsg:
-		m.done = true
-		// Lines still queued print before the spinner goes.
-		cmds := make([]tea.Cmd, 0, len(m.queue)+1)
-		for _, l := range m.queue {
-			cmds = append(cmds, tea.Println(l))
-		}
-		m.queue = nil
-		return m, tea.Sequence(append(cmds, tea.Quit)...)
+		m.finishing = true
+		return m, m.quitWhenDrained()
 	case live.TitleMsg:
 		m.title = string(msg)
 		return m, nil
@@ -169,7 +183,10 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, m.printNext()
 	case printedMsg:
 		m.printing = false
-		return m, m.printNext()
+		if cmd := m.printNext(); cmd != nil {
+			return m, cmd
+		}
+		return m, m.quitWhenDrained()
 	}
 	var cmd tea.Cmd
 	m.spin, cmd = m.spin.Update(msg)
