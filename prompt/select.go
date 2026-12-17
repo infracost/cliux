@@ -104,9 +104,6 @@ func (m *SelectModel[T]) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.KeyRunes, tea.KeySpace:
 		if m.filtering {
 			m.filter += string(k.Runes)
-			if k.Type == tea.KeySpace {
-				m.filter += " "
-			}
 			m.refilter(m.label)
 		} else {
 			switch k.String() {

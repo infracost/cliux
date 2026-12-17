@@ -22,6 +22,9 @@ type Spinner struct {
 // TitleMsg replaces the spinner's title.
 type TitleMsg string
 
+// PrintMsg is a line to print above the spinner.
+type PrintMsg string
+
 var active atomic.Pointer[Spinner]
 
 // Active is the running top-level spinner, or nil.
@@ -73,8 +76,9 @@ func (s *Spinner) Paused() bool {
 	return s.paused > 0
 }
 
-// Println prints line above the spinner.
-func (s *Spinner) Println(line string) { s.P.Println(line) }
+// Println prints line above the spinner. Once the spinner has stopped, the
+// line is dropped rather than blocking.
+func (s *Spinner) Println(line string) { s.P.Send(PrintMsg(line)) }
 
 // SetTitle replaces the spinner's title.
 func (s *Spinner) SetTitle(title string) {

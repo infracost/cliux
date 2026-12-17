@@ -140,10 +140,21 @@ func Width(s string) int {
 
 // Link makes text open url when clicked, in terminals that support it.
 func Link(text, url string) string {
-	if url == "" || !paint.Enabled() || os.Getenv("TERM") == "dumb" {
+	if url == "" || !paint.Enabled() || os.Getenv("TERM") == "dumb" || hasControl(url) {
 		return text
 	}
 	return "\x1b]8;;" + url + "\x1b\\" + text + "\x1b]8;;\x1b\\"
+}
+
+// hasControl reports whether s holds a control character, which could end
+// a link's escape sequence early.
+func hasControl(s string) bool {
+	for _, r := range s {
+		if r < 0x20 || r == 0x7f || (r >= 0x80 && r < 0xa0) {
+			return true
+		}
+	}
+	return false
 }
 
 // hang wraps s to width after a lead, its later lines set under the first.

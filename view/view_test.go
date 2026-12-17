@@ -94,3 +94,11 @@ func TestWidthIgnoresColorsAndLinks(t *testing.T) {
 func TestErrorNilDrawsNothing(t *testing.T) {
 	assert.Equal(t, "", Error{}.Render(40))
 }
+
+func TestLinkDropsControlCharacters(t *testing.T) {
+	t.Setenv("NO_COLOR", "")
+	t.Setenv("TERM", "xterm-256color")
+	assert.Contains(t, Link("docs", "https://x.io"), "\x1b]8;;https://x.io")
+	assert.Equal(t, "docs", Link("docs", "https://x.io/\x1b]0;pwned\x07"))
+	assert.Equal(t, "docs", Link("docs", "https://x.io/\x07"))
+}

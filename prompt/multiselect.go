@@ -37,7 +37,7 @@ func (s MultiSelect[T]) Model() *MultiSelectModel[T] {
 	}
 	m.list = newList(len(s.Options), s.Height, false)
 	for _, i := range s.Checked {
-		if i >= 0 && i < len(m.on) {
+		if i >= 0 && i < len(m.on) && s.Options[i].Disabled == "" {
 			m.on[i] = true
 		}
 	}
@@ -96,6 +96,10 @@ func (m *MultiSelectModel[T]) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case "enter":
 		if m.min > 0 && m.count() < m.min {
 			m.note = fmt.Sprintf("Pick at least %d.", m.min)
+			break
+		}
+		if m.max > 0 && m.count() > m.max {
+			m.note = fmt.Sprintf("Pick at most %d.", m.max)
 			break
 		}
 		m.done = true
@@ -248,17 +252,37 @@ func (m *MultiSelectModel[T]) keys(step script.Step) ([]tea.Msg, error) {
 		if err != nil {
 			return nil, err
 		}
+		if r := m.opts[i].Disabled; r != "" {
+			return nil, fmt.Errorf("%q is disabled: %s", label, r)
+		}
 		want[i] = true
 	}
+	n := 0
+	for _, w := range want {
+		if w {
+			n++
+		}
+	}
+	if m.max > 0 && n > m.max {
+		return nil, fmt.Errorf("%d options asked for; Max is %d", n, m.max)
+	}
+	// Untick first, so Max never refuses a tick on the way.
 	var keys []tea.Msg
 	at := m.cursor
-	for i := range m.opts {
-		if want[i] == m.on[i] {
-			continue
+	for _, untick := range []bool{true, false} {
+		for i := range m.opts {
+			if want[i] == m.on[i] || m.on[i] != untick {
+				continue
+			}
+			keys = append(keys, moves(at, i, len(m.opts))...)
+			keys = append(keys, key(tea.KeySpace))
+			at = i
 		}
-		keys = append(keys, repeat(tea.KeyDown, i-at)...)
-		keys = append(keys, key(tea.KeySpace))
-		at = i
 	}
 	return append(keys, key(tea.KeyEnter)), nil
+}
+
+// moves are the Down presses from row at to row to, wrapping at the end.
+func moves(at, to, n int) []tea.Msg {
+	return repeat(tea.KeyDown, (to-at+n)%n)
 }

@@ -4,6 +4,7 @@ package spinner
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"sync"
@@ -12,6 +13,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/infracost/cliux/internal/fit"
 	"github.com/infracost/cliux/internal/live"
+	"github.com/infracost/cliux/prompt"
 	"github.com/infracost/cliux/theme"
 	"github.com/infracost/cliux/view"
 )
@@ -25,7 +27,7 @@ type Spinner struct {
 
 // Run runs work with the spinner on stderr and returns its error. work gets
 // a ctx that carries the spinner. Without a terminal, work runs and nothing
-// prints.
+// prints. Ctrl+C cancels work's ctx and returns prompt.ErrCancelled at once.
 func (s Spinner) Run(ctx context.Context, work func(ctx context.Context) error) error {
 	if parent := live.From(ctx); parent != nil {
 		return s.nested(ctx, parent, work)
@@ -39,16 +41,19 @@ func (s Spinner) Run(ctx context.Context, work func(ctx context.Context) error) 
 
 	m := &model{title: s.Title}
 	m.spin = spinner.New(spinner.WithSpinner(spinner.Dot))
+	// Bubble Tea handles SIGINT: it restores the cursor and Run returns
+	// ErrInterrupted.
 	p := tea.NewProgram(m,
 		tea.WithOutput(os.Stderr),
 		tea.WithInput(&bytes.Buffer{}),
-		tea.WithoutSignalHandler(),
 	)
 	sp := live.NewSpinner(p, s.Title)
 	m.sp = sp
 	stop := live.Start(sp)
 	defer stop()
 
+	wctx, cancel := context.WithCancel(live.With(ctx, sp))
+	defer cancel()
 	var (
 		werr error
 		wg   sync.WaitGroup
@@ -57,10 +62,16 @@ func (s Spinner) Run(ctx context.Context, work func(ctx context.Context) error) 
 	go func() {
 		defer wg.Done()
 		defer p.Send(doneMsg{})
-		werr = work(live.With(ctx, sp))
+		werr = work(wctx)
 	}()
 	if _, err := p.Run(); err != nil {
-		wg.Wait()
+		// work gets a cancelled ctx; it is not waited for.
+		cancel()
+		if errors.Is(err, tea.ErrInterrupted) {
+			// Bubble Tea leaves the last frame on screen.
+			_, _ = os.Stderr.WriteString("\r\x1b[2K")
+			return prompt.ErrCancelled
+		}
 		return fmt.Errorf("spinner: %w", err)
 	}
 	wg.Wait()
@@ -113,11 +124,28 @@ func SetTitle(ctx context.Context, title string) {
 
 type doneMsg struct{}
 
+// printedMsg says the line in flight has printed.
+type printedMsg struct{}
+
 type model struct {
 	spin  spinner.Model
 	title string
 	sp    *live.Spinner
 	done  bool
+	// queue holds lines to print above the spinner. Commands run
+	// concurrently, so lines go one at a time to keep their order.
+	queue    []string
+	printing bool
+}
+
+func (m *model) printNext() tea.Cmd {
+	if m.printing || len(m.queue) == 0 {
+		return nil
+	}
+	line := m.queue[0]
+	m.queue = m.queue[1:]
+	m.printing = true
+	return tea.Sequence(tea.Println(line), func() tea.Msg { return printedMsg{} })
 }
 
 func (m *model) Init() tea.Cmd { return m.spin.Tick }
@@ -126,10 +154,22 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case doneMsg:
 		m.done = true
-		return m, tea.Quit
+		// Lines still queued print before the spinner goes.
+		cmds := make([]tea.Cmd, 0, len(m.queue)+1)
+		for _, l := range m.queue {
+			cmds = append(cmds, tea.Println(l))
+		}
+		m.queue = nil
+		return m, tea.Sequence(append(cmds, tea.Quit)...)
 	case live.TitleMsg:
 		m.title = string(msg)
 		return m, nil
+	case live.PrintMsg:
+		m.queue = append(m.queue, string(msg))
+		return m, m.printNext()
+	case printedMsg:
+		m.printing = false
+		return m, m.printNext()
 	}
 	var cmd tea.Cmd
 	m.spin, cmd = m.spin.Update(msg)

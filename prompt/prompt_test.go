@@ -256,3 +256,64 @@ func TestGolden(t *testing.T) {
 		}
 	})
 }
+
+// Bubble Tea sends Space as KeySpace with the rune set.
+func TestSelectFilterTakesSpaces(t *testing.T) {
+	var labels []string
+	for i := range 12 {
+		labels = append(labels, fmt.Sprintf("us east %d", i))
+	}
+	labels = append(labels, "eu west")
+	m := prompt.Select[string]{Options: prompt.Strings(labels...)}.Model()
+	press(m, "e", "u")
+	m.Update(tea.KeyMsg{Type: tea.KeySpace, Runes: []rune{' '}})
+	press(m, "w", "enter")
+	got, err := m.Value()
+	require.NoError(t, err)
+	assert.Equal(t, "eu west", got)
+}
+
+func TestMultiSelectCheckedRespectsDisabledAndMax(t *testing.T) {
+	opts := prompt.Strings("a", "b", "c")
+	opts[1].Disabled = "No access"
+	m := prompt.MultiSelect[string]{Options: opts, Checked: []int{0, 1}}.Model()
+	press(m, "enter")
+	got, _ := m.Value()
+	assert.Equal(t, []string{"a"}, got, "a disabled option does not start checked")
+
+	m = prompt.MultiSelect[string]{Options: prompt.Strings("a", "b", "c"), Checked: []int{0, 1, 2}, Max: 2}.Model()
+	press(m, "enter")
+	assert.False(t, m.Done(), "Enter holds back past Max")
+	assert.Contains(t, m.View(), "Pick at most 2.")
+}
+
+func TestScriptCheckIsExact(t *testing.T) {
+	ctx := prompttest.Script(context.Background(), prompttest.Check("c", "a"))
+	got, err := prompt.MultiSelect[string]{Title: "Which", Options: prompt.Strings("a", "b", "c"), Checked: []int{0, 1}, Max: 2}.Run(ctx)
+	require.NoError(t, err)
+	assert.Equal(t, []string{"a", "c"}, got, "unticks come first, so Max does not refuse c")
+
+	opts := prompt.Strings("a", "b")
+	opts[1].Disabled = "No access"
+	ctx = prompttest.Script(context.Background(), prompttest.Check("b"))
+	_, err = prompt.MultiSelect[string]{Title: "Which", Options: opts}.Run(ctx)
+	assert.ErrorContains(t, err, `"b" is disabled`)
+
+	ctx = prompttest.Script(context.Background(), prompttest.Check("a", "b", "c"))
+	_, err = prompt.MultiSelect[string]{Title: "Which", Options: prompt.Strings("a", "b", "c"), Max: 2}.Run(ctx)
+	assert.ErrorContains(t, err, "Max is 2")
+}
+
+func TestDateKeepsValuesLocation(t *testing.T) {
+	ny, err := time.LoadLocation("America/New_York")
+	if err != nil {
+		t.Skip("no tzdata")
+	}
+	start := time.Date(2026, 3, 10, 0, 0, 0, 0, ny)
+	m := prompt.Date{Value: start, Max: time.Date(2026, 3, 12, 12, 0, 0, 0, time.UTC)}.Model()
+	press(m, "tab", "down", "enter")
+	got, err := m.Value()
+	require.NoError(t, err)
+	assert.Equal(t, ny, got.Location())
+	assert.Equal(t, "2026-03-12", got.Format("2006-01-02"))
+}

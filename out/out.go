@@ -3,9 +3,10 @@
 package out
 
 import (
+	"bytes"
 	"fmt"
 	"io"
-	"strings"
+	"sync"
 
 	"github.com/infracost/cliux/internal/fit"
 	"github.com/infracost/cliux/internal/live"
@@ -15,21 +16,42 @@ import (
 )
 
 // Stdout and Stderr fit colors to their stream: none when piped or under
-// NO_COLOR, 8 colors when 24-bit is not supported. While a spinner runs,
-// lines written to a terminal print above it.
+// NO_COLOR, 8 colors when 24-bit is not supported.
+//
+// While a spinner runs, text written to a terminal prints above it, a whole
+// line at a time: a partial line waits for its newline, and lines written to
+// Stdout show on stderr, where the spinner is.
 var (
-	Stdout io.Writer = writer{fit.Stdout}
-	Stderr io.Writer = writer{fit.Stderr}
+	Stdout io.Writer = &writer{s: fit.Stdout}
+	Stderr io.Writer = &writer{s: fit.Stderr}
 )
 
-type writer struct{ s *fit.Stream }
+type writer struct {
+	s   *fit.Stream
+	mu  sync.Mutex
+	buf []byte // a partial line held while a spinner runs
+}
 
-func (w writer) Write(p []byte) (int, error) {
+func (w *writer) Write(p []byte) (int, error) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
 	if sp := live.Active(); sp != nil && !sp.Paused() && w.s.Terminal() {
-		// Println adds the newline, and a blank write would push the
-		// spinner down.
-		if s := strings.TrimRight(string(p), "\n"); strings.TrimSpace(s) != "" {
-			sp.Println(fit.Stderr.String(s))
+		w.buf = append(w.buf, p...)
+		for {
+			i := bytes.IndexByte(w.buf, '\n')
+			if i < 0 {
+				break
+			}
+			sp.Println(fit.Stderr.String(string(w.buf[:i])))
+			w.buf = w.buf[i+1:]
+		}
+		return len(p), nil
+	}
+	if len(w.buf) > 0 {
+		held := append(w.buf, p...)
+		w.buf = nil
+		if _, err := w.s.Write(held); err != nil {
+			return 0, err
 		}
 		return len(p), nil
 	}

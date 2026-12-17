@@ -39,7 +39,13 @@ func (d Date) Model() *DateModel {
 	if v.IsZero() {
 		v = time.Now()
 	}
-	m := &DateModel{frame: newFrame(d.Title, d.Detail), min: day(d.Min), max: day(d.Max)}
+	in := func(t time.Time) time.Time {
+		if t.IsZero() {
+			return t
+		}
+		return day(t.In(v.Location()))
+	}
+	m := &DateModel{frame: newFrame(d.Title, d.Detail), min: in(d.Min), max: in(d.Max)}
 	m.cur = m.clamp(day(v))
 	m.text = newText("YYYY-MM-DD", m.cur.Format(dateLayout), false, 10)
 	return m
