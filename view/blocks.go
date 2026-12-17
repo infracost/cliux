@@ -200,7 +200,15 @@ func (e Error) Render(width int) string {
 	if e.Err == nil {
 		return ""
 	}
-	lines := []string{hang(Mark(Failed)+"  ", e.Err.Error(), width)}
+	msg := strings.Split(Wrap(e.Err.Error(), max(1, width-3)), "\n")
+	lines := make([]string, 0, len(msg)+len(e.Hints))
+	for i, l := range msg {
+		lead := "   "
+		if i == 0 {
+			lead = Mark(Failed) + "  "
+		}
+		lines = append(lines, lead+theme.Bold(theme.Fail(l)))
+	}
 	for _, h := range e.Hints {
 		lines = append(lines, Indent(hang(Arrow()+"  ", h, width-3), 3))
 	}
