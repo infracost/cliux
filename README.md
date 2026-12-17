@@ -2,6 +2,8 @@
 
 Shared terminal UI for Infracost's command-line apps: one look, one set of prompts.
 
+![A prototype flow built with cliux](docs/media/prototype.gif)
+
 | Component | What | |
 | --- | --- | --- |
 | Confirm | Ask a yes or no question. | [entry](#confirm) |
