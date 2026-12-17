@@ -93,6 +93,24 @@ o, err := prompt.Select[org]{Title: "Which org?", Options: opts, Selected: 1}.Ru
 					return prompt.Select[org]{Title: "Which org?", Options: opts, Selected: 1}.Run(ctx)
 				},
 			},
+			{
+				title: "Groups and help",
+				code: `action, err := prompt.Select[string]{Title: "Org acme", Options: []prompt.Option[string]{
+	{Label: "Repos", Value: "repos", Group: "View", Help: "Lists the org's repos."},
+	{Label: "Members", Value: "members", Group: "View", Help: "Lists who can sign in."},
+	{Label: "Rename", Value: "rename", Group: "Change", Help: "Changes the name people see."},
+	{Label: theme.Fail("Delete org"), Value: "delete", Group: "Change", Help: "Deletes the org and every repo in it."},
+}}.Run(ctx)`,
+				play: []prompttest.Step{prompttest.Pick("Rename")},
+				run: func(ctx context.Context) (any, error) {
+					return prompt.Select[string]{Title: "Org acme", Options: []prompt.Option[string]{
+						{Label: "Repos", Value: "repos", Group: "View", Help: "Lists the org's repos."},
+						{Label: "Members", Value: "members", Group: "View", Help: "Lists who can sign in."},
+						{Label: "Rename", Value: "rename", Group: "Change", Help: "Changes the name people see."},
+						{Label: theme.Fail("Delete org"), Value: "delete", Group: "Change", Help: "Deletes the org and every repo in it."},
+					}}.Run(ctx)
+				},
+			},
 		}},
 		{name: "MultiSelect", about: "Tick any number", configs: []config{
 			{

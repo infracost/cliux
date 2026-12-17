@@ -242,6 +242,13 @@ func TestGolden(t *testing.T) {
 			press(m, "tab")
 			return m
 		},
+		"select-groups": func() tea.Model {
+			return prompt.Select[string]{Title: "Org acme", Options: []prompt.Option[string]{
+				{Label: "Repos", Value: "repos", Group: "View", Help: "Lists the org's repos."},
+				{Label: "Members", Value: "members", Group: "View"},
+				{Label: "Delete org", Value: "delete", Group: "Danger", Help: "Deletes the org and every repo in it."},
+			}}.Model()
+		},
 		"summary": func() tea.Model {
 			m := prompt.Select[string]{Title: "Which region?", Options: prompt.Strings("us-east-1")}.Model()
 			press(m, "enter")
@@ -316,4 +323,27 @@ func TestDateKeepsValuesLocation(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, ny, got.Location())
 	assert.Equal(t, "2026-03-12", got.Format("2006-01-02"))
+}
+
+func TestSelectGroupsAndHelp(t *testing.T) {
+	t.Setenv("NO_COLOR", "1")
+	m := prompt.Select[string]{Options: []prompt.Option[string]{
+		{Label: "Repos", Value: "repos", Group: "View", Help: "Lists the repos."},
+		{Label: "\x1b[31mDelete\x1b[39m", Value: "delete", Group: "Danger", Help: "Deletes it."},
+	}}.Model()
+	press(m)
+	v := m.View()
+	assert.Contains(t, v, "View")
+	assert.Contains(t, v, "Danger")
+	assert.Contains(t, v, "Lists the repos.")
+	assert.NotContains(t, v, "Deletes it.")
+	press(m, "down")
+	assert.Contains(t, m.View(), "Deletes it.")
+
+	ctx := prompttest.Script(context.Background(), prompttest.Pick("Delete"))
+	got, err := prompt.Select[string]{Title: "Org", Options: []prompt.Option[string]{
+		{Label: "Repos", Value: "repos"}, {Label: "\x1b[31mDelete\x1b[39m", Value: "delete"},
+	}}.Run(ctx)
+	require.NoError(t, err)
+	assert.Equal(t, "delete", got, "labels match without their colors")
 }

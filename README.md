@@ -104,7 +104,7 @@ Pick one option from a list. Type to filter past 10 options.
 | Selected | int | 0 | where the cursor starts |
 | Height | int | fits terminal | rows before scrolling |
 
-Make options with `prompt.Strings("a", "b")` or `prompt.OptionsOf(items, labelFunc)`. An `Option` has `Label`, `Detail`, `Value`, and `Disabled` (a reason; the row shows but cannot be picked).
+Make options with `prompt.Strings("a", "b")` or `prompt.OptionsOf(items, labelFunc)`. An `Option` has `Label`, `Detail`, `Value`, `Disabled` (a reason; the row shows but cannot be picked), `Group` (a muted heading above each run of options in that group) and `Help` (shown under the list while the option has the cursor).
 
 [Example](_examples/select/main.go)
 

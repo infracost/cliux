@@ -119,7 +119,7 @@ func (m *SelectModel[T]) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 // chrome is the lines around the rows.
 func (m *SelectModel[T]) chrome() int {
-	n := len(m.header()) + 6
+	n := len(m.header()) + 6 + extra(m.opts)
 	if m.filtering {
 		n += 2
 	}
@@ -140,17 +140,23 @@ func (m *SelectModel[T]) View() string {
 		body = append(body, "  "+m.filterLine(), "")
 	}
 	from, to := m.window(m.rows(&m.frame, m.chrome()))
+	var prev *Option[T]
 	for n := from; n < to; n++ {
 		i := m.shown[n]
 		o := m.opts[i]
 		focused := n == m.cursor
+		body = append(body, heading(o, prev, n == from)...)
 		body = append(body, row(optionLine(o.Label, o.Detail, o.Disabled, focused, w-2), focused, w-2)...)
+		prev = &m.opts[i]
 	}
 	if len(m.shown) == 0 {
 		body = append(body, "  "+theme.Muted("No matches"))
 	}
 	if pos := m.position(from, to); pos != "" {
 		body = append(body, "  "+pos)
+	}
+	if i := m.current(); i >= 0 {
+		body = append(body, helpLines(m.opts[i].Help, w-2)...)
 	}
 	if m.note != "" {
 		body = append(body, "  "+theme.Warn(m.note))
