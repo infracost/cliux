@@ -247,6 +247,7 @@ func TestGolden(t *testing.T) {
 				{Label: "Repos", Value: "repos", Group: "View", Help: "Lists the org's repos."},
 				{Label: "Members", Value: "members", Group: "View"},
 				{Label: "Delete org", Value: "delete", Group: "Danger", Help: "Deletes the org and every repo in it."},
+				{Label: "Exit", Value: "exit"},
 			}}.Model()
 		},
 		"summary": func() tea.Model {

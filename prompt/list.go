@@ -136,7 +136,14 @@ func extra[T any](opts []Option[T]) int {
 
 // heading is the line above option o when it starts a group in the window.
 func heading[T any](o Option[T], prev *Option[T], first bool) []string {
-	if o.Group == "" || (prev != nil && prev.Group == o.Group && !first) {
+	if o.Group == "" {
+		// Ungrouped options after a group stand apart from it.
+		if prev != nil && prev.Group != "" && !first {
+			return []string{""}
+		}
+		return nil
+	}
+	if prev != nil && prev.Group == o.Group && !first {
 		return nil
 	}
 	if first {
