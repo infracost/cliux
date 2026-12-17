@@ -147,7 +147,7 @@ func (m *MultiSelectModel[T]) all() {
 	}
 }
 
-func (m *MultiSelectModel[T]) chrome() int { return len(m.header()) + 6 + extra(m.opts) }
+func (m *MultiSelectModel[T]) chrome() int { return len(m.header()) + 6 + extra(m.opts, m.cw()-2) }
 
 // View draws the list, or its one-line answer once done.
 func (m *MultiSelectModel[T]) View() string {

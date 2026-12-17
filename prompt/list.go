@@ -110,28 +110,27 @@ func (l *list) position(from, to int) string {
 	return theme.Muted(fmt.Sprintf("%d–%d of %d", from+1, to, len(l.shown)))
 }
 
-// groups is how many groups the options fall in, and whether any has help:
-// the lines a list needs besides its rows.
-func groups[T any](opts []Option[T]) (n int, help bool) {
-	seen := map[string]bool{}
-	for _, o := range opts {
-		if o.Group != "" && !seen[o.Group] {
-			seen[o.Group] = true
-			n++
+// extra is the most lines group headings and help can take at width, for
+// sizing the window: a blank line and a heading for each run of a group, a
+// blank line after each run, and the longest wrapped help.
+func extra[T any](opts []Option[T], width int) int {
+	e, help := 0, 0
+	for i, o := range opts {
+		prev := ""
+		if i > 0 {
+			prev = opts[i-1].Group
 		}
-		help = help || o.Help != ""
+		switch {
+		case o.Group != "" && o.Group != prev:
+			e += 2
+		case o.Group == "" && prev != "":
+			e++
+		}
+		if o.Help != "" {
+			help = max(help, len(helpLines(o.Help, width)))
+		}
 	}
-	return n, help
-}
-
-// extra is the lines groups and help take, for sizing the window.
-func extra[T any](opts []Option[T]) int {
-	n, help := groups(opts)
-	e := 2 * n
-	if help {
-		e += 3
-	}
-	return e
+	return e + help
 }
 
 // heading is the line above option o when it starts a group in the window.

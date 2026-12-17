@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/x/ansi"
 	"github.com/infracost/cliux/internal/script"
 	"github.com/infracost/cliux/theme"
 	"github.com/infracost/cliux/view"
@@ -119,7 +120,7 @@ func (m *SelectModel[T]) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 // chrome is the lines around the rows.
 func (m *SelectModel[T]) chrome() int {
-	n := len(m.header()) + 6 + extra(m.opts)
+	n := len(m.header()) + 6 + extra(m.opts, m.cw()-2)
 	if m.filtering {
 		n += 2
 	}
@@ -203,11 +204,12 @@ func (m *SelectModel[T]) keys(step script.Step) ([]tea.Msg, error) {
 	}
 	var keys []tea.Msg
 	if m.filtering {
-		keys = append(keys, runes(m.opts[i].Label)...)
+		plain := ansi.Strip(m.opts[i].Label)
+		keys = append(keys, runes(plain)...)
 		// Labels that hold this one stay in the list: step down past them.
-		f := strings.ToLower(m.opts[i].Label)
+		f := strings.ToLower(plain)
 		for j := range i {
-			if strings.Contains(strings.ToLower(m.opts[j].Label), f) {
+			if strings.Contains(strings.ToLower(ansi.Strip(m.opts[j].Label)), f) {
 				keys = append(keys, key(tea.KeyDown))
 			}
 		}

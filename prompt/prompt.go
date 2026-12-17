@@ -36,7 +36,7 @@ type Option[T any] struct {
 	Label, Detail string
 	Value         T
 	Disabled      string // non-empty: muted, cannot be picked, shows this reason
-	Group         string // a muted heading above each run of options in this group
+	Group         string // a muted heading above each run of options in this group; ungrouped options after a group get a blank line
 	Help          string // shown under the list while this option has the cursor
 }
 
@@ -277,6 +277,7 @@ func repeat(t tea.KeyType, n int) []tea.Msg {
 
 // findLabel is the index of the option labelled label.
 func findLabel[T any](opts []Option[T], label string) (int, error) {
+	label = ansi.Strip(label)
 	for i, o := range opts {
 		if ansi.Strip(o.Label) == label {
 			return i, nil
