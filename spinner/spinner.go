@@ -52,9 +52,13 @@ func (s Spinner) Run(ctx context.Context, work func(ctx context.Context) error) 
 	sigs := make(chan os.Signal, 1)
 	signal.Notify(sigs, os.Interrupt)
 	defer signal.Stop(sigs)
+	quit := make(chan struct{})
+	defer close(quit)
 	go func() {
-		if _, ok := <-sigs; ok {
+		select {
+		case <-sigs:
 			p.Send(tea.InterruptMsg{})
+		case <-quit:
 		}
 	}()
 	sp := live.NewSpinner(p, s.Title)
