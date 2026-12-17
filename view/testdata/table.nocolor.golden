@@ -1,0 +1,7 @@
+Repo            Env    Cost
+───────────────────────────
+infracost/ic    prod  $4.10
+                -     $1.10
+infracost/dram  dev   $3.80
+───────────────────────────
+Total                 $9.00
