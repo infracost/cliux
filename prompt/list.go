@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/charmbracelet/x/ansi"
+
 	"github.com/infracost/cliux/theme"
 	"github.com/infracost/cliux/view"
 )
@@ -33,7 +35,7 @@ func (l *list) refilter(label func(int) string) {
 	l.shown = l.shown[:0]
 	f := strings.ToLower(l.filter)
 	for i := range l.n {
-		if f == "" || strings.Contains(strings.ToLower(label(i)), f) {
+		if f == "" || strings.Contains(strings.ToLower(ansi.Strip(label(i))), f) {
 			l.shown = append(l.shown, i)
 		}
 	}
@@ -106,6 +108,59 @@ func (l *list) position(from, to int) string {
 		return ""
 	}
 	return theme.Muted(fmt.Sprintf("%d–%d of %d", from+1, to, len(l.shown)))
+}
+
+// extra is the most lines group headings and help can take at width, for
+// sizing the window: a blank line and a heading for each run of a group, a
+// blank line after each run, and the longest wrapped help.
+func extra[T any](opts []Option[T], width int) int {
+	e, help := 0, 0
+	for i, o := range opts {
+		prev := ""
+		if i > 0 {
+			prev = opts[i-1].Group
+		}
+		switch {
+		case o.Group != "" && o.Group != prev:
+			e += 2
+		case o.Group == "" && prev != "":
+			e++
+		}
+		if o.Help != "" {
+			help = max(help, len(helpLines(o.Help, width)))
+		}
+	}
+	return e + help
+}
+
+// heading is the line above option o when it starts a group in the window.
+func heading[T any](o Option[T], prev *Option[T], first bool) []string {
+	if o.Group == "" {
+		// Ungrouped options after a group stand apart from it.
+		if prev != nil && prev.Group != "" && !first {
+			return []string{""}
+		}
+		return nil
+	}
+	if prev != nil && prev.Group == o.Group && !first {
+		return nil
+	}
+	if first {
+		return []string{"  " + theme.Muted(o.Group)}
+	}
+	return []string{"", "  " + theme.Muted(o.Group)}
+}
+
+// helpLines are the focused option's help, under the list.
+func helpLines(help string, width int) []string {
+	if help == "" {
+		return nil
+	}
+	lines := strings.Split(view.Wrap(help, width), "\n")
+	for i, l := range lines {
+		lines[i] = "  " + theme.Muted(l)
+	}
+	return append([]string{""}, lines...)
 }
 
 // optionLine is one option: its label, and its detail or the reason it is

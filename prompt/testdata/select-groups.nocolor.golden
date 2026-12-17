@@ -1,0 +1,15 @@
+  Org acme
+
+    View
+  ▌ Repos
+    Members
+
+    Danger
+    Delete org
+
+    Exit
+
+    Lists the org's repos.
+
+  ────────────────────────────────────────────────────────────────────────
+  [↑↓] Move    [Enter] Select    [Esc] Cancel

@@ -40,7 +40,7 @@ Every component is a struct of settings. No constructors, no option funcs.
 | colored words | `theme.Muted`, `theme.Bold`, `theme.Accented`, … | theme |
 | a clickable link | `view.Link(text, url)` | view |
 
-Options for Select and MultiSelect: `prompt.Strings("a", "b")` or `prompt.OptionsOf(items, func(x T) string { … })`.
+Options for Select and MultiSelect: `prompt.Strings("a", "b")` or `prompt.OptionsOf(items, func(x T) string { … })`. Set `Group` to put options under headings, and `Help` to explain the highlighted one.
 
 Print views with `out.Println(v)`. It fits colors to the stream.
 

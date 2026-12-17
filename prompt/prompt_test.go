@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -242,6 +243,14 @@ func TestGolden(t *testing.T) {
 			press(m, "tab")
 			return m
 		},
+		"select-groups": func() tea.Model {
+			return prompt.Select[string]{Title: "Org acme", Options: []prompt.Option[string]{
+				{Label: "Repos", Value: "repos", Group: "View", Help: "Lists the org's repos."},
+				{Label: "Members", Value: "members", Group: "View"},
+				{Label: "Delete org", Value: "delete", Group: "Danger", Help: "Deletes the org and every repo in it."},
+				{Label: "Exit", Value: "exit"},
+			}}.Model()
+		},
 		"summary": func() tea.Model {
 			m := prompt.Select[string]{Title: "Which region?", Options: prompt.Strings("us-east-1")}.Model()
 			press(m, "enter")
@@ -316,4 +325,58 @@ func TestDateKeepsValuesLocation(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, ny, got.Location())
 	assert.Equal(t, "2026-03-12", got.Format("2006-01-02"))
+}
+
+func TestSelectGroupsAndHelp(t *testing.T) {
+	t.Setenv("NO_COLOR", "1")
+	m := prompt.Select[string]{Options: []prompt.Option[string]{
+		{Label: "Repos", Value: "repos", Group: "View", Help: "Lists the repos."},
+		{Label: "\x1b[31mDelete\x1b[39m", Value: "delete", Group: "Danger", Help: "Deletes it."},
+	}}.Model()
+	press(m)
+	v := m.View()
+	assert.Contains(t, v, "View")
+	assert.Contains(t, v, "Danger")
+	assert.Contains(t, v, "Lists the repos.")
+	assert.NotContains(t, v, "Deletes it.")
+	press(m, "down")
+	assert.Contains(t, m.View(), "Deletes it.")
+
+	ctx := prompttest.Script(context.Background(), prompttest.Pick("Delete"))
+	got, err := prompt.Select[string]{Title: "Org", Options: []prompt.Option[string]{
+		{Label: "Repos", Value: "repos"}, {Label: "\x1b[31mDelete\x1b[39m", Value: "delete"},
+	}}.Run(ctx)
+	require.NoError(t, err)
+	assert.Equal(t, "delete", got, "labels match without their colors")
+}
+
+func TestScriptPicksColouredLabelsThroughTheFilter(t *testing.T) {
+	opts := prompt.Strings("a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n")
+	opts = append(opts, prompt.Option[string]{Label: "\x1b[31mDelete\x1b[39m", Value: "delete"})
+	for _, label := range []string{"Delete", "\x1b[31mDelete\x1b[39m"} {
+		ctx := prompttest.Script(context.Background(), prompttest.Pick(label))
+		got, err := prompt.Select[string]{Title: "Item", Options: opts}.Run(ctx)
+		require.NoError(t, err, label)
+		assert.Equal(t, "delete", got)
+	}
+}
+
+// The view must fit the terminal, whatever the groups and help.
+func TestSelectFitsTheTerminal(t *testing.T) {
+	long := strings.Repeat("This help text runs on for a while. ", 12)
+	var alternating []prompt.Option[string]
+	for i := range 10 {
+		alternating = append(alternating, prompt.Option[string]{Label: fmt.Sprint(i), Value: fmt.Sprint(i), Group: []string{"A", "B"}[i%2]})
+	}
+	for name, opts := range map[string][]prompt.Option[string]{
+		"long help":  {{Label: "a", Value: "a", Help: long}, {Label: "b", Value: "b"}, {Label: "c", Value: "c"}, {Label: "d", Value: "d"}},
+		"group runs": alternating,
+	} {
+		for _, h := range []int{20, 24, 40} {
+			m := prompt.Select[string]{Title: "Pick", Options: opts}.Model()
+			m.Update(tea.WindowSizeMsg{Width: 80, Height: h})
+			lines := strings.Count(m.View(), "\n")
+			assert.LessOrEqual(t, lines, h, "%s at height %d", name, h)
+		}
+	}
 }

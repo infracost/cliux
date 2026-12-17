@@ -147,7 +147,7 @@ func (m *MultiSelectModel[T]) all() {
 	}
 }
 
-func (m *MultiSelectModel[T]) chrome() int { return len(m.header()) + 6 }
+func (m *MultiSelectModel[T]) chrome() int { return len(m.header()) + 6 + extra(m.opts, m.cw()-2) }
 
 // View draws the list, or its one-line answer once done.
 func (m *MultiSelectModel[T]) View() string {
@@ -157,10 +157,13 @@ func (m *MultiSelectModel[T]) View() string {
 	w := m.cw()
 	var body []string
 	from, to := m.window(m.rows(&m.frame, m.chrome()))
+	var prev *Option[T]
 	for n := from; n < to; n++ {
 		i := m.shown[n]
 		o := m.opts[i]
 		focused := n == m.cursor
+		body = append(body, heading(o, prev, n == from)...)
+		prev = &m.opts[i]
 		box := "[ ]  "
 		if m.on[i] {
 			box = "[✓]  "
@@ -180,6 +183,9 @@ func (m *MultiSelectModel[T]) View() string {
 	}
 	if pos := m.position(from, to); pos != "" {
 		body = append(body, "  "+pos)
+	}
+	if i := m.current(); i >= 0 {
+		body = append(body, helpLines(m.opts[i].Help, w-2)...)
 	}
 	if m.note != "" {
 		body = append(body, "  "+theme.Warn(m.note))
