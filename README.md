@@ -327,3 +327,7 @@ err := connect(ctx) // your app's own flow
 ## Media
 
 Each `_examples/<name>/demo.tape` is a [VHS](https://github.com/charmbracelet/vhs) script. `make media` runs them all and writes `docs/media/`.
+
+## License
+
+[Apache 2.0](LICENSE). To report a security issue, see [SECURITY.md](SECURITY.md).

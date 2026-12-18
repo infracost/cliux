@@ -4,6 +4,11 @@ on:
   push:
     branches: [master]
   pull_request:
+  schedule:
+    - cron: "0 6 * * 1"
+
+permissions:
+  contents: read
 
 jobs:
   test:
@@ -17,6 +22,15 @@ jobs:
       - run: go test ./...
       - run: make examples
       - run: go build -o /dev/null ./cmd/cliux-demo
+
+  vulncheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+      - run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
 
   tapes:
     # Runs every tape to check it still works. It does not compare images.
