@@ -8,10 +8,7 @@ Each component has a smaller example in `_examples/<name>/main.go`. Field tables
 
 ## Setup
 
-The repo is private. Go needs this, plus GitHub access to the repo:
-
 ```sh
-export GOPRIVATE=github.com/infracost/*
 go get github.com/infracost/cliux
 ```
 
