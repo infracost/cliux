@@ -28,13 +28,12 @@ Shared terminal UI for Infracost's command-line apps: one look, one set of promp
 Try the demo:
 
 ```sh
-GOPRIVATE=github.com/infracost/* go run github.com/infracost/cliux/cmd/cliux-demo@latest
+go run github.com/infracost/cliux/cmd/cliux-demo@latest
 ```
 
-Install. The repo is private, so Go needs `GOPRIVATE`:
+Install:
 
 ```sh
-export GOPRIVATE=github.com/infracost/*
 go get github.com/infracost/cliux
 ```
 
